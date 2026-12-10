@@ -1,0 +1,19 @@
+[project]
+name = "image-restoration"
+version = "1.0.0"
+description = "Manual inverse and Wiener filtering for grayscale image restoration"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy>=2.1", "pillow>=11", "matplotlib>=3.9"]
+
+[project.scripts]
+image-restoration = "image_restoration.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pyinstaller>=6.11", "reportlab>=4.2", "pypdf>=5"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
