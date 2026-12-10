@@ -1,0 +1,18 @@
+{
+  "degradation": {
+    "model": "turbulence",
+    "parameter": 0.002497181692,
+    "units": "bins",
+    "source": "HW3 eCourse2 assignment formula (user-provided transcription), https://ecourse2.ccu.edu.tw/mod/assign/view.php?id=1435268; k estimated from the four supplied pairs by scripts/estimate_degradation.py (pooled floor-likelihood fit).",
+    "verified": true
+  },
+  "defaults": {
+    "low_pass": "butterworth", "cutoff": 55, "order": 8,
+    "wiener_k": 0.015, "min_h": 1e-8
+  },
+  "images": {
+    "3-2.bmp": {"wiener_k": 0.02},
+    "3-3.bmp": {"wiener_k": 0.02},
+    "3-4.bmp": {"cutoff": 60}
+  }
+}
