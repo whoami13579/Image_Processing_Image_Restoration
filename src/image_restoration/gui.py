@@ -10,7 +10,8 @@ from threading import Thread
 import tkinter as tk
 from tkinter import ttk
 
-from PIL import Image, ImageTk
+import numpy as np
+from PIL import Image, ImageChops, ImageTk
 
 from .algorithms import LABELS, METHODS, restore
 from .config import load_config
@@ -20,12 +21,54 @@ from .metrics import format_psnr, measure
 from .pipeline import IMAGE_NAMES, RESULTS_FILE, artifact_paths, file_hash, read_pair, sha256
 
 
+PLOT_LABELS = {"spectrum": "Degraded Spectrum", "responses": "Frequency Responses"}
+PANEL_LABELS = {**LABELS, **PLOT_LABELS}
+PANEL_ROWS = (("original", "degraded", "spectrum"), ("inverse", "wiener", "responses"))
+MIN_CONTENT_SIZE = (1060, 500)
+
+
 @dataclass(frozen=True)
 class ViewerResult:
     images: dict[str, Image.Image]
     parameters: dict | None = None
     metrics: dict | None = None
-    spectrum: Image.Image | None = None
+
+
+def split_frequency_figure(figure: Image.Image) -> dict[str, Image.Image]:
+    """Make native-pixel crops of the two plots in the saved, combined PNG."""
+    width, height = figure.size
+    # The shared image name is shown by the viewer. Leave its band above the
+    # subplot titles out of the crops so it doesn't bridge the white gutter.
+    content = figure.convert("RGB").crop((0, round(height * .07), width, height))
+    ink = ImageChops.difference(content, Image.new("RGB", content.size, "white"))
+    # The colorbar is the last tall colored stripe near the middle. Search
+    # past it so the gutter before the colorbar cannot split it off.
+    middle_start, middle_end = width * 2 // 5, width * 54 // 100
+    colored = np.ptp(np.asarray(content)[:, middle_start:middle_end], axis=2) > 12
+    stripes = np.flatnonzero(colored.mean(axis=0) > .5)
+    if not stripes.size:
+        raise ValueError("The combined frequency figure has no spectrum colorbar.")
+    left = middle_start + int(stripes[-1]) + 1
+    right = min(width, left + width // 15)
+    occupied = np.asarray(ink)[:, left:right].any(axis=(0, 2))
+    edges = np.flatnonzero(np.diff(np.r_[True, occupied, True])) + left
+    starts, ends = edges[::2], edges[1::2]
+    if not starts.size:
+        raise ValueError("The combined frequency figure has no gap between plots.")
+    wide_gaps = np.flatnonzero(ends - starts >= width // 140)
+    gap = wide_gaps[0] if wide_gaps.size else np.argmax(ends - starts)
+    split = (int(starts[gap]) + int(ends[gap])) // 2
+
+    plots = {}
+    for key, (start, end) in zip(PLOT_LABELS, ((0, split), (split, width))):
+        area = (start, 0, end, content.height)
+        bounds = ink.crop(area).getbbox()
+        if bounds is None:
+            raise ValueError(f"The combined figure is missing {PLOT_LABELS[key]}.")
+        x0, y0, x1, y1 = bounds
+        plots[key] = content.crop((max(start, start + x0 - 8), max(0, y0 - 8),
+                                   min(end, start + x1 + 8), min(content.height, y1 + 8)))
+    return plots
 
 
 class ImagePane(tk.Canvas):
@@ -83,8 +126,8 @@ class RestorationViewer:
 
         root.title("Image Restoration")
         root.minsize(720, 500)
-        width = max(720, min(1240, root.winfo_screenwidth() - 80))
-        height = max(500, min(1020, root.winfo_screenheight() - 95))
+        width = max(720, min(1560, root.winfo_screenwidth() - 72))
+        height = max(500, min(960, root.winfo_screenheight() - 95))
         root.geometry(f"{width}x{height}")
         root.configure(background="#e8edf3")
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -138,7 +181,10 @@ class RestorationViewer:
         self.viewport.grid(row=0, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(scroll_area, orient="vertical", command=self.viewport.yview)
         scrollbar.grid(row=0, column=1, sticky="ns")
-        self.viewport.configure(yscrollcommand=scrollbar.set)
+        self.horizontal_scrollbar = ttk.Scrollbar(scroll_area, orient="horizontal", command=self.viewport.xview)
+        self.horizontal_scrollbar.grid(row=1, column=0, sticky="ew")
+        self.horizontal_scrollbar.grid_remove()
+        self.viewport.configure(yscrollcommand=scrollbar.set, xscrollcommand=self.horizontal_scrollbar.set)
         content = ttk.Frame(self.viewport, style="Toolbar.TFrame")
         content.columnconfigure(0, weight=1)
         self.content_item = self.viewport.create_window(0, 0, window=content, anchor="nw")
@@ -153,22 +199,22 @@ class RestorationViewer:
         self.image_grid.grid(row=0, column=0, sticky="ew")
         self.image_grid.grid_propagate(False)
         self.panes = {}
-        for index, (key, label) in enumerate(LABELS.items()):
-            row, col = divmod(index, 2)
-            self.image_grid.rowconfigure(row, weight=1, uniform="images")
-            self.image_grid.columnconfigure(col, weight=1, uniform="images")
-            tile = ttk.Frame(self.image_grid)
-            tile.grid(row=row, column=col, sticky="nsew", padx=4, pady=4)
-            ttk.Label(tile, text=label, style="Tile.TLabel").pack(fill="x")
-            pane = ImagePane(tile)
-            pane.pack(fill="both", expand=True)
-            pane.bind("<Double-Button-1>", lambda _event, k=key: self.inspect_tile(k))
-            self.panes[key] = pane
-
-        self.spectrum = ImagePane(content, background="white",
-                                  empty_text="Frequency plots unavailable. Select Regenerate preview to create them.")
-        self.spectrum.grid(row=1, column=0, sticky="ew", padx=4, pady=(4, 0))
-        self.spectrum.bind("<Double-Button-1>", lambda _event: self.inspect_spectrum())
+        for col, weight in enumerate((3, 3, 4)):
+            self.image_grid.columnconfigure(col, weight=weight, uniform="columns")
+        for row, keys in enumerate(PANEL_ROWS):
+            self.image_grid.rowconfigure(row, weight=1, uniform="rows")
+            for col, key in enumerate(keys):
+                tile = ttk.Frame(self.image_grid)
+                tile.grid(row=row, column=col, sticky="nsew", padx=4, pady=4)
+                ttk.Label(tile, text=PANEL_LABELS[key], style="Tile.TLabel").pack(fill="x")
+                if key in PLOT_LABELS:
+                    pane = ImagePane(tile, background="white",
+                                     empty_text="Plot unavailable. Select Regenerate preview to create it.")
+                else:
+                    pane = ImagePane(tile)
+                pane.pack(fill="both", expand=True)
+                pane.bind("<Double-Button-1>", lambda _event, k=key: self.inspect_tile(k))
+                self.panes[key] = pane
 
         self.parameters = tk.StringVar(root)
         self.status = tk.StringVar(root)
@@ -179,13 +225,13 @@ class RestorationViewer:
         self.show(0)
 
     def resize_content(self, event):
-        self.viewport.itemconfigure(self.content_item, width=event.width)
-        # Show both image rows at normal window sizes. At smaller sizes,
-        # scroll before shrinking the grid below its minimum.
-        plot_width = min(1060, max(1, event.width - 8))
-        plot_height = round(plot_width * 3.8 / 10.6)
-        self.spectrum.configure(height=plot_height)
-        self.image_grid.configure(height=max(420, min(910, round(event.width * .78), event.height - 4)))
+        min_width, min_height = MIN_CONTENT_SIZE
+        self.viewport.itemconfigure(self.content_item, width=max(min_width, event.width))
+        self.image_grid.configure(height=max(min_height, event.height))
+        if event.width < min_width:
+            self.horizontal_scrollbar.grid()
+        else:
+            self.horizontal_scrollbar.grid_remove()
 
     def scroll_content(self, event):
         if event.widget is self.selector:
@@ -237,13 +283,13 @@ class RestorationViewer:
         except (OSError, ValueError, KeyError) as error:
             return view, f"Saved results unavailable. {error}"
         try:
-            spectrum = self.read_saved(paths["spectrum"])
+            images.update(split_frequency_figure(self.read_saved(paths["spectrum"])))
             description = "Saved results"
         except (OSError, ValueError):
-            spectrum, description = None, "Saved results · Frequency plots unavailable"
+            description = "Saved results · Frequency plots unavailable"
         if self.result_type != "homework":
             description += f" ({self.result_type})"
-        return ViewerResult(images, record["parameters"], record["metrics"], spectrum), description
+        return ViewerResult(images, record["parameters"], record["metrics"]), description
 
     def show(self, index):
         self.index = index
@@ -271,7 +317,6 @@ class RestorationViewer:
     def display(self, view):
         for key, pane in self.panes.items():
             pane.set_image(view.images.get(key))
-        self.spectrum.set_image(view.spectrum)
         lines = []
         if self.settings and self.settings.degradation is not None:
             model = self.settings.model_for(self.name)
@@ -321,8 +366,8 @@ class RestorationViewer:
                 path = Path(directory) / "spectrum.png"
                 save_spectrum(path, name, diagnostics)
                 with Image.open(path) as figure:
-                    spectrum = figure.copy()
-            self.in_flight.put((name, ViewerResult(images, asdict(params), metrics, spectrum), None))
+                    images.update(split_frequency_figure(figure))
+            self.in_flight.put((name, ViewerResult(images, asdict(params), metrics), None))
         except Exception as error:
             self.in_flight.put((name, None, str(error)))
 
@@ -346,11 +391,7 @@ class RestorationViewer:
     def inspect_tile(self, key):
         image = self.panes[key].source
         if image is not None:
-            self.inspect(image, f"{self.name} · {LABELS[key]}")
-
-    def inspect_spectrum(self):
-        if self.spectrum.source is not None:
-            self.inspect(self.spectrum.source, f"{self.name} · Spectrum and filter gains")
+            self.inspect(image, f"{self.name} · {PANEL_LABELS[key]}")
 
     def inspect(self, image, title):
         window = tk.Toplevel(self.root)

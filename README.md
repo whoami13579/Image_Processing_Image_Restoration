@@ -32,7 +32,7 @@ Source mode resolves default inputs and configuration relative to the project. F
 
 ### Desktop viewer
 
-The 2 × 2 grid shows the original, degraded, inverse + low-pass, and Wiener images. Navigate with the dropdown, Previous/Next, or Left/Right. The viewer preserves aspect ratios, scrolls vertically, and opens a native-resolution view on double-click. Frequency plots appear below the images. The status area shows the displayed parameters, MSE, and PSNR.
+The 2 × 3 grid places the original and degraded images above the inverse + low-pass and Wiener results. The right column shows the degraded spectrum above the frequency responses. Navigate with the dropdown, Previous/Next, or Left/Right. The viewer preserves aspect ratios and supports scrolling in smaller windows. Double-click any image or plot to inspect it at its native resolution. The status area shows the displayed parameters, MSE, and PSNR.
 
 Change the low-pass family, cutoff, Butterworth order, or Wiener K and select **Regenerate preview**. A background thread computes a preview for the requested pair. The viewer caches previews by pair and keeps the saved results intact.
 
