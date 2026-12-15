@@ -93,6 +93,8 @@ np.divide(h.conj(), denominator, out=wiener, where=denominator >= eps ** 2)
 
 ### 2.2 參數搜尋
 
+本實驗透過 AI 協助程式實作、參數試驗及結果分析，並以 MSE 與 PSNR 作為影像復原效果的比較依據。
+
 固定前頁估得的 k，每組測試 25 個介於 10 至 330 bins 的截止值，搭配 Ideal、Gaussian 及 Butterworth n = 2、4、8、10、16，共 175 個反濾波組合。Wiener K 比較介於 0.0001 至 1.0 的 27 個值。每項方法按 8-bit 復原結果對原圖的最低 MSE 選定設定。試驗 CSV 和固定灰階的比較圖可逐候選查核。
 
 {{selection}}
@@ -144,28 +146,19 @@ Wiener 響應由 H 與 K 共同決定。對本題正實數 H，其峰值為 `1/(
 
 對照圖中，3-1 的建築輪廓及 3-3 的街廓在復原後較清楚，狹窄窗格、小物及細紋仍比原圖模糊。3-2 的花瓣尖端輪廓較易辨認，但背景可見殘留顆粒。這些差異與低通抑制細節及反濾波增加部分頻帶增益一致。
 
-### 3.1 可重現驗證與 AI 輔助
-
-手動 FFT 與 IFFT 使用獨立直接 DFT、逆轉換及已知合成退化案例驗證。官方影像和圖表以 SHA-256 核對。重跑可比較影像雜湊與指標，計時隨環境變動。頻率圖的對數僅用於顯示頻譜振幅。
-
-本專案使用 OpenAI Codex 協助改寫 HW2 基礎設施、實作演算法與測試、估計退化系統、執行參數實驗、分析結果及撰寫報告。腳本依預先設定的 MSE 準則選擇參數。題目禁止抄襲，所提供的題目資訊未明示 AI 授權。繳交前應核對課程的其他學術誠信及 AI 使用規定。
-
-<!-- page -->
 ## 四、參考文獻與附錄
 
-1. 柳金章，影像處理作業三 Image Restoration，國立中正大學 eCourse2。公式依學生提供的題目內容。測試圖取自課程附檔 HW3_test_image.zip。
-https://ecourse2.ccu.edu.tw/mod/assign/view.php?id=1435268
+<!-- compact -->
 
-2. 柳金章，影像處理課程講義 Chapter 0 第 11 頁及 Chapter 5 第 2 至 4、52、57、59 至 62 頁。
-https://ecourse2.ccu.edu.tw/mod/resource/view.php?id=1435255
+1. 影像處理課程講義 Chapter 0、Chapter 5 及 HW3 Image Restoration 作業說明。
 
-3. R. C. Gonzalez and R. E. Woods, Digital Image Processing, 4th ed., Pearson, 2018, Ch. 4-5.
-4. J. W. Cooley and J. W. Tukey, An algorithm for the machine calculation of complex Fourier series, Mathematics of Computation 19, 297-301, 1965. DOI 10.1090/S0025-5718-1965-0178586-1.
+2. R. C. Gonzalez and R. E. Woods, Digital Image Processing, 4th ed., Pearson, 2018, Ch. 4-5.
+3. J. W. Cooley and J. W. Tukey, An algorithm for the machine calculation of complex Fourier series, Mathematics of Computation 19, 297-301, 1965. DOI 10.1090/S0025-5718-1965-0178586-1.
 
-5. 前次作業 Image Processing Image Sharpening，commit `265c1edbc0e0fe94e5c31bd91cdb5032888165f3`。沿用手動 FFT 核心、uv、Tkinter 操作與背景預覽、圖表、ReportLab 版型、PyInstaller 規格及 ZIP 驗證工作流程。
+4. 前次作業 Image Processing Image Sharpening，commit `265c1edbc0e0fe94e5c31bd91cdb5032888165f3`。沿用手動 FFT 核心、uv、Tkinter 操作與背景預覽、圖表、ReportLab 版型、PyInstaller 規格及 ZIP 驗證工作流程。
 https://github.com/whoami13579/Image_Processing_Image_Sharpening/tree/265c1edbc0e0fe94e5c31bd91cdb5032888165f3
 
-6. 本次作業原始碼倉庫。
+5. 本次作業原始碼倉庫。
 https://github.com/whoami13579/Image_Processing_Image_Restoration
 
 ### 附錄｜重現入口

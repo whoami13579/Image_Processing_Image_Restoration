@@ -173,6 +173,9 @@ def markdown_story(lines, styles, blocks):
             continue
         if line == "<!-- page -->":
             story.append(PageBreak())
+        elif line == "<!-- compact -->":
+            styles = {**styles, "body": ParagraphStyle("CompactBody", parent=styles["body"],
+                                                      leading=16, spaceAfter=3)}
         elif line.startswith("### "):
             story.append(Paragraph(rich(line[4:]), styles["h3"]))
         elif line.startswith("## "):
@@ -230,9 +233,7 @@ def build(project, inputs, outputs, config, student_file, target, font=None, bol
     title = source[0][2:]
     cover = [Spacer(1, 120), Paragraph("IMAGE PROCESSING  /  HOMEWORK 03", styles["caption"]),
              Paragraph(rich(title), styles["title"]), Paragraph("Image Restoration", styles["h2"]), Spacer(1, 32)]
-    for label, value in [("姓名", student["name"]), ("學號", student["student_id"]),
-                         ("截止日期", student.get("due_date", "")),
-                         ("繳交日期", student.get("submission_date") or "待繳交")]:
+    for label, value in [("姓名", student["name"]), ("學號", student["student_id"])]:
         cover.append(Paragraph(rich(f"{label}　{value}"), styles["body"]))
     cover.append(PageBreak())
     story = cover + markdown_story(source[1:], styles, dynamic_blocks(results, outputs, fit, trials, styles))
