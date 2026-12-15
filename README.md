@@ -63,7 +63,7 @@ The batch saves hashes, settings, metrics, and timings in `outputs/results.json`
 
 ## Build the report, executable, and ZIP
 
-Create `report/student.json` locally with `name`, `student_id`, and `due_date` strings. Add `submission_date` once known. Build after generating the full batch, model fit, and trial sheets.
+Create `report/student.json` locally with `name` and `student_id` strings. Build after generating the full batch, model fit, and trial sheets.
 
 ```powershell
 uv run --locked python report/build_report.py
